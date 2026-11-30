@@ -9,8 +9,12 @@ venv/
 env/
 
 # Local data and generated artifacts
-data/
-artifacts/
+data/*
+!data/glove/
+data/glove/*
+!data/glove/.gitkeep
+artifacts/*
+!artifacts/.gitkeep
 
 # Model checkpoints and weights
 *.h5
