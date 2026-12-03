@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 from datasets import DatasetDict, load_dataset
 from sklearn.model_selection import train_test_split
@@ -6,7 +7,7 @@ from src.config import DATA_DIR, SEED, VALIDATION_SPLIT
 from src.preprocessing import clean_text
 
 
-class DataLoader:
+class AGNewsDataLoader:
     def __init__(self):
         self.train_path = DATA_DIR / "train_clean.parquet"
         self.test_path = DATA_DIR / "test_clean.parquet"
@@ -18,15 +19,11 @@ class DataLoader:
             raise TypeError(
                 "Expected the AG News dataset to contain train and test splits."
             )
-        train_df = dataset["train"].to_pandas()
-        test_df = dataset["test"].to_pandas()
-        if not isinstance(train_df, pd.DataFrame) or not isinstance(
-            test_df, pd.DataFrame
-        ):
-            raise TypeError("Expected the AG News train and test splits to be DataFrames.")
+        train_df = pd.DataFrame(dataset["train"][:])
+        test_df = pd.DataFrame(dataset["test"][:])
         return train_df, test_df
 
-    def process_and_save(self):
+    def process_and_save(self) -> None:
         """Clean the raw dataset and save the text and labels to Parquet."""
         print("Loading raw dataset from Hugging Face...")
         train_df, test_df = self.load_raw()
@@ -52,18 +49,32 @@ class DataLoader:
 
         train_df = pd.read_parquet(self.train_path)
         test_df = pd.read_parquet(self.test_path)
+        expected_columns = {"clean_text", "label"}
+        for split_name, dataframe in (("train", train_df), ("test", test_df)):
+            if not expected_columns.issubset(dataframe.columns):
+                raise ValueError(
+                    f"Processed {split_name} data must contain "
+                    f"{sorted(expected_columns)} columns."
+                )
         return train_df, test_df
 
-    def get_train_val_test_split(self):
+    def get_train_val_test_split(
+        self,
+    ) -> tuple[
+        tuple[np.ndarray, np.ndarray],
+        tuple[np.ndarray, np.ndarray],
+        tuple[np.ndarray, np.ndarray],
+    ]:
         """Return seeded, stratified train, validation, and test arrays."""
         train_df, test_df = self.load_processed()
 
+        train_labels_all = train_df["label"].to_numpy()
         train_texts, val_texts, train_labels, val_labels = train_test_split(
             train_df["clean_text"].to_numpy(),
-            train_df["label"].to_numpy(),
+            train_labels_all,
             test_size=VALIDATION_SPLIT,
             random_state=SEED,
-            stratify=train_df["label"].to_numpy(),
+            stratify=train_labels_all,
         )
 
         test_texts = test_df["clean_text"].to_numpy()

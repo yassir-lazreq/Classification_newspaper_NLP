@@ -15,14 +15,14 @@ def ensure_nltk_resources():
     import nltk
 
     resources = (
-        ("tokenizers/punkt_tab", "punkt_tab"),
+        ("tokenizers/punkt", "punkt"),
         ("corpora/stopwords", "stopwords"),
         ("corpora/wordnet", "wordnet"),
     )
     for resource, package in resources:
         try:
             nltk.data.find(resource)
-        except LookupError:
+        except (LookupError, OSError):
             if not nltk.download(package, quiet=True):
                 raise RuntimeError(f"Could not download the NLTK resource: {package}")
 
@@ -34,6 +34,7 @@ def clean_text(text: object) -> str:
 
     text = re.sub(r"\(reuters\)|reuters\s+-|\(ap\)|ap\s+-", " ", text, flags=re.I)
     text = re.sub(r"\\[a-z]", " ", text, flags=re.I)
+    text = re.sub(r"(?<!&)\s*#(\d{1,7});", r"&#\1;", text)
     return normalize_text(text, remove_punctuation=True)
 
 
@@ -81,8 +82,13 @@ def normalize_text(
         text = unicodedata.normalize(unicode_form, text)
 
     if remove_html:
+        text = re.sub(r"</?[A-Za-z][A-Za-z0-9:-]*(?:\s+[^<>]*?)?\s*/?>", " ", text)
+        text = re.sub(
+            r"(?i)&(?:lt|#0*60|#x0*3c);|&(?:gt|#0*62|#x0*3e);",
+            " ",
+            text,
+        )
         text = html.unescape(text)  # type: ignore[reportAttributeAccessIssue]
-        text = re.sub(r"<[^>]+>", " ", text)
 
     if remove_urls:
         text = re.sub(r"https?://\S+|www\.\S+", " ", text)
