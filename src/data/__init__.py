@@ -1,5 +1,3 @@
-"""AG News dataset loading and splitting utilities."""
+from .load_data import load_data
 
-from .load_data import AGNewsDataLoader
-
-__all__ = ["AGNewsDataLoader"]
+__all__ = ["load_data"]

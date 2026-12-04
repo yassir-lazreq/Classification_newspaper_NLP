@@ -1,1 +1,1 @@
-"""Source package for the AG News classification project."""
+"""Code du projet de classification AG News."""
