@@ -17,9 +17,10 @@ MAX_LEN = 128
 EMBEDDING_DIM = 100
 RNN_UNITS = 64
 BATCH_SIZE = 64
-EPOCHS = 15
+EPOCHS = 5
 LEARNING_RATE = 0.001
 
 MODEL_PATH = ARTIFACTS_DIR / "rnn_ag_news.keras"
 VOCAB_PATH = ARTIFACTS_DIR / "vocabulary.json"
+FINAL_MODEL_PATH = ARTIFACTS_DIR / "best_sequence_model.keras"
 GLOVE_PATH = DATA_DIR / "glove" / "glove.6B.100d.txt"
