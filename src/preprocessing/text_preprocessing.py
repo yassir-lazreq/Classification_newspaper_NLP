@@ -1,22 +1,49 @@
-import nltk
-from nltk.tokenize import word_tokenize
-from nltk.corpus import stopwords
-from nltk.stem import PorterStemmer, WordNetLemmatizer
-from transformers import AutoTokenizer
-import re
+from __future__ import annotations
+
 import html
+import re
 import unicodedata
+from functools import lru_cache
+from typing import TYPE_CHECKING, Any, Literal
 
-nltk.download("punkt_tab", quiet=True)
-nltk.download("stopwords", quiet=True)
-nltk.download("wordnet", quiet=True)
+if TYPE_CHECKING:
+    from transformers import AutoTokenizer
 
 
-# 1. WORD TOKENIZATION (NLTK)
+def ensure_nltk_resources():
+    """Download the NLTK data packages used by this module when missing."""
+    import nltk
+
+    resources = (
+        ("tokenizers/punkt", "punkt"),
+        ("corpora/stopwords", "stopwords"),
+        ("corpora/wordnet", "wordnet"),
+    )
+    for resource, package in resources:
+        try:
+            nltk.data.find(resource)
+        except (LookupError, OSError):
+            if not nltk.download(package, quiet=True):
+                raise RuntimeError(f"Could not download the NLTK resource: {package}")
+
+
+def clean_text(text: object) -> str:
+    """Normalize AG News text, including common source tags and artifacts."""
+    if not isinstance(text, str):
+        return ""
+
+    text = re.sub(r"\(reuters\)|reuters\s+-|\(ap\)|ap\s+-", " ", text, flags=re.I)
+    text = re.sub(r"\\[a-z]", " ", text, flags=re.I)
+    text = re.sub(r"(?<!&)\s*#(\d{1,7});", r"&#\1;", text)
+    return normalize_text(text, remove_punctuation=True)
+
 
 def tokenize_words(text: str) -> list[str]:
     if not isinstance(text, str):
         return []
+
+    from nltk.tokenize import word_tokenize
+
     return word_tokenize(text)
 
 
@@ -24,104 +51,101 @@ def tokenize_words_series(series):
     return series.apply(tokenize_words)
 
 
-# 2. SUBWORD TOKENIZATION (BPE / WordPiece)
-
 def load_subword_tokenizer(model_name: str = "bert-base-uncased") -> AutoTokenizer:
+    from transformers import AutoTokenizer
+
     return AutoTokenizer.from_pretrained(model_name)
 
 
-def tokenize_subwords(text: str, tokenizer) -> list[str]:
+def tokenize_subwords(text: str, tokenizer: Any) -> list[str]:
     if not isinstance(text, str):
         return []
     return tokenizer.tokenize(text)
 
 
 def tokenize_subwords_series(series, tokenizer):
-    return series.apply(lambda t: tokenize_subwords(t, tokenizer))
+    return series.apply(lambda text: tokenize_subwords(text, tokenizer))
 
 
 def normalize_text(
-    text,
-    lowercase=True,
-    remove_html=True,
-    remove_urls=True,
-    remove_punctuation=False,
-    unicode_form="NFKC"
-):
-    # """
-    # Normalize a text for NLP processing.
-
-    # Parameters:
-    #     text (str): Input text.
-    #     lowercase (bool): Convert text to lowercase.
-    #     remove_html (bool): Remove HTML tags and decode HTML entities.
-    #     remove_urls (bool): Remove URLs.
-    #     remove_punctuation (bool): Remove punctuation.
-    #     unicode_form (str): Unicode normalization form.
-
-    # Returns:
-    #     str: Normalized text.
-    # """
-
+    text: str,
+    lowercase: bool = True,
+    remove_html: bool = True,
+    remove_urls: bool = True,
+    remove_punctuation: bool = False,
+    unicode_form: Literal["NFC", "NFD", "NFKC", "NFKD"] = "NFKC",
+) -> str:
     if not isinstance(text, str):
         return ""
 
-    # 1. Normalize Unicode characters
     if unicode_form:
         text = unicodedata.normalize(unicode_form, text)
 
-    # 2. Decode HTML entities and remove HTML tags
     if remove_html:
-        text = html.unescape(text)
-        text = re.sub(r"<[^>]+>", " ", text)
+        text = re.sub(r"</?[A-Za-z][A-Za-z0-9:-]*(?:\s+[^<>]*?)?\s*/?>", " ", text)
+        text = re.sub(
+            r"(?i)&(?:lt|#0*60|#x0*3c);|&(?:gt|#0*62|#x0*3e);",
+            " ",
+            text,
+        )
+        text = html.unescape(text)  # type: ignore[reportAttributeAccessIssue]
 
-    # 3. Remove URLs
     if remove_urls:
         text = re.sub(r"https?://\S+|www\.\S+", " ", text)
 
-    # 4. Convert to lowercase
     if lowercase:
         text = text.lower()
 
-    # 5. Remove punctuation (optional)
     if remove_punctuation:
         text = re.sub(r"[^\w\s']", " ", text)
         text = re.sub(r"_+", " ", text)
 
-    # 6. Remove extra spaces
-    text = re.sub(r"\s+", " ", text).strip()
-
-    return text
+    return re.sub(r"\s+", " ", text).strip()
 
 
-# 4. STOP WORDS
+@lru_cache(maxsize=1)
+def _get_stop_words() -> set[str]:
+    from nltk.corpus import stopwords
 
-STOP_WORDS = set(stopwords.words("english"))
+    return set(stopwords.words("english"))
+
 
 def remove_stop_words(tokens: list[str]) -> list[str]:
-    return [t for t in tokens if t.lower() not in STOP_WORDS]
+    stop_words = _get_stop_words()
+    return [token for token in tokens if token.lower() not in stop_words]
+
 
 def remove_stop_words_series(series):
     return series.apply(remove_stop_words)
 
 
-# 5. STEMMING
+@lru_cache(maxsize=1)
+def _get_stemmer():
+    from nltk.stem import PorterStemmer
 
-_stemmer = PorterStemmer()
+    return PorterStemmer()
+
 
 def stem_tokens(tokens: list[str]) -> list[str]:
-    return [_stemmer.stem(t) for t in tokens]
+    stemmer = _get_stemmer()
+    return [stemmer.stem(token) for token in tokens]
+
 
 def stem_series(series):
     return series.apply(stem_tokens)
 
 
-# 6. LEMMATIZATION
+@lru_cache(maxsize=1)
+def _get_lemmatizer():
+    from nltk.stem import WordNetLemmatizer
 
-_lemmatizer = WordNetLemmatizer()
+    return WordNetLemmatizer()
+
 
 def lemmatize_tokens(tokens: list[str]) -> list[str]:
-    return [_lemmatizer.lemmatize(t) for t in tokens]
+    lemmatizer = _get_lemmatizer()
+    return [lemmatizer.lemmatize(token) for token in tokens]
+
 
 def lemmatize_series(series):
     return series.apply(lemmatize_tokens)
