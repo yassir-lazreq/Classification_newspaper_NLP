@@ -49,6 +49,8 @@ class TextRepresentationTests(unittest.TestCase):
     def test_word2vec_rejects_unknown_mode_and_handles_empty_corpus(self):
         with self.assertRaisesRegex(ValueError, "mode"):
             train_word2vec([["news", "markets"]], mode="invalid")
+        with self.assertRaisesRegex(ValueError, "epochs"):
+            train_word2vec([["news", "markets"]], epochs=0)
 
         model = train_word2vec(
             [["news", "markets", "rise"], ["sports", "team", "wins"]],

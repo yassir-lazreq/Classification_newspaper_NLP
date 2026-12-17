@@ -36,6 +36,10 @@ class RNNTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at least one"):
             build_rnn_model([])
 
+    def test_build_rnn_model_rejects_invalid_dropout(self):
+        with self.assertRaisesRegex(ValueError, "dropout"):
+            build_rnn_model(["world news today"], dropout=1.0)
+
     def test_train_rnn_model_saves_a_loadable_model(self):
         texts = [
             "world government news",

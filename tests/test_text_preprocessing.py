@@ -25,6 +25,24 @@ class TextPreprocessingTests(unittest.TestCase):
             "news update & markets at",
         )
 
+    def test_clean_text_keeps_words_glued_to_backslash_artifacts(self):
+        self.assertEqual(
+            clean_text("Carlyle Group,\\which has a plan\\about it."),
+            "carlyle group which has a plan about it",
+        )
+
+    def test_clean_text_does_not_truncate_words_containing_ap_or_reuters(self):
+        self.assertEqual(
+            clean_text("The map - showing roads and a cap - worn by a gap - year."),
+            "the map showing roads and a cap worn by a gap year",
+        )
+
+    def test_clean_text_repairs_named_entities_that_lost_the_ampersand(self):
+        self.assertEqual(
+            clean_text("He said, quot; hello nbsp; world amp; done"),
+            "he said hello world done",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -76,6 +76,7 @@ def train_word2vec(
     vector_size: int = 100,
     window: int = 5,
     min_count: int = 2,
+    epochs: int = 20,
     seed: int = SEED,
 ) -> Word2Vec:
     """Train reproducible CBOW or Skip-gram word embeddings."""
@@ -87,6 +88,8 @@ def train_word2vec(
         raise ValueError("window must be greater than zero.")
     if min_count < 1:
         raise ValueError("min_count must be greater than zero.")
+    if epochs < 1:
+        raise ValueError("epochs must be greater than zero.")
 
     return Word2Vec(
         sentences=tokenized_corpus,
@@ -95,7 +98,7 @@ def train_word2vec(
         min_count=min_count,
         sg=int(mode == "skipgram"),
         workers=1,
-        epochs=5,
+        epochs=epochs,
         seed=seed,
     )
 

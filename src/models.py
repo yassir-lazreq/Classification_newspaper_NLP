@@ -3,6 +3,7 @@ from collections.abc import Sequence
 import tensorflow as tf
 
 from src.config import (
+    DROPOUT,
     EMBEDDING_DIM,
     LEARNING_RATE,
     MAX_LEN,
@@ -20,9 +21,10 @@ def build_rnn_model(
     embedding_dim: int = EMBEDDING_DIM,
     rnn_units: int = RNN_UNITS,
     num_classes: int = NUM_CLASSES,
+    dropout: float = DROPOUT,
     seed: int = SEED,
 ) -> tf.keras.Model:
-    """Build a SimpleRNN classifier with a training-fitted text vectorizer."""
+    """Build an LSTM classifier with a training-fitted text vectorizer."""
     if len(train_texts) == 0:
         raise ValueError("train_texts must contain at least one document.")
     if any(not isinstance(text, str) for text in train_texts):
@@ -35,6 +37,8 @@ def build_rnn_model(
         raise ValueError("embedding_dim and rnn_units must be greater than zero.")
     if num_classes < 2:
         raise ValueError("num_classes must be at least 2.")
+    if not 0.0 <= dropout < 1.0:
+        raise ValueError("dropout must be in the range [0, 1).")
 
     tf.keras.utils.set_random_seed(seed)
     text_vectorization = tf.keras.layers.TextVectorization(
@@ -55,15 +59,16 @@ def build_rnn_model(
         mask_zero=True,
         name="embedding",
     )(token_ids)
-    recurrent_output = tf.keras.layers.SimpleRNN(
+    recurrent_output = tf.keras.layers.LSTM(
         units=rnn_units,
-        name="simple_rnn",
+        name="lstm",
     )(embeddings)
+    regularized = tf.keras.layers.Dropout(dropout, name="dropout")(recurrent_output)
     probabilities = tf.keras.layers.Dense(
         num_classes,
         activation="softmax",
         name="class_probabilities",
-    )(recurrent_output)
+    )(regularized)
 
     model = tf.keras.Model(inputs=inputs, outputs=probabilities, name="ag_news_rnn")
     model.compile(

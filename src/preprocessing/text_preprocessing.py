@@ -32,9 +32,23 @@ def clean_text(text: object) -> str:
     if not isinstance(text, str):
         return ""
 
-    text = re.sub(r"\(reuters\)|reuters\s+-|\(ap\)|ap\s+-", " ", text, flags=re.I)
-    text = re.sub(r"\\[a-z]", " ", text, flags=re.I)
+    # Wire-service tags: "(Reuters) Reuters - ..." and "(AP) AP - ...".
+    # Word boundaries keep ordinary words such as "map" intact.
+    text = re.sub(r"\((?:reuters|ap)\)", " ", text, flags=re.I)
+    text = re.sub(r"\b(?:reuters|ap)\b\s*[-–—]\s*", " ", text, flags=re.I)
+
+    # The source CSV encodes line breaks as a backslash glued to the next word
+    # ("Group,\which"). Remove only the backslash so the word survives.
+    text = re.sub(r"\\", " ", text)
+
+    # Some numeric entities lost their leading ampersand ("#39;" for "&#39;").
     text = re.sub(r"(?<!&)\s*#(\d{1,7});", r"&#\1;", text)
+    # Some named entities lost it too ("quot;" for "&quot;", "nbsp;" for "&nbsp;").
+    text = re.sub(
+        r"(?<!&)\b(quot|amp|apos|nbsp|lt|gt|ndash|mdash|hellip|lsquo|rsquo|ldquo|rdquo);",
+        r"&\1;",
+        text,
+    )
     return normalize_text(text, remove_punctuation=True)
 
 
@@ -88,7 +102,12 @@ def normalize_text(
             " ",
             text,
         )
-        text = html.unescape(text)  # type: ignore[reportAttributeAccessIssue]
+        # Text can be escaped more than once ("&amp;quot;"), so decode until stable.
+        for _ in range(3):
+            decoded = html.unescape(text)  # type: ignore[reportAttributeAccessIssue]
+            if decoded == text:
+                break
+            text = decoded
 
     if remove_urls:
         text = re.sub(r"https?://\S+|www\.\S+", " ", text)
