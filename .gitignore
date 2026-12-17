@@ -15,6 +15,10 @@ data/glove/*
 !data/glove/.gitkeep
 artifacts/*
 !artifacts/.gitkeep
+# Shipped so the Streamlit demo can load a trained model without retraining
+!artifacts/rnn_ag_news.keras
+!artifacts/test_metrics.json
+!artifacts/baseline_comparison.csv
 
 # Model checkpoints and weights
 *.h5

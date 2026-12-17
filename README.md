@@ -133,6 +133,17 @@ jupyter nbconvert --to notebook --execute --inplace notebooks/06_baseline_compar
 streamlit run app/streamlit_app.py
 ```
 
+## Deployment
+
+The Streamlit demo deploys from the `dev` branch on Streamlit Community
+Cloud. Two repository-level files make that work:
+
+- `runtime.txt` pins Python 3.11, because `tensorflow==2.16.1` has no wheels
+  for newer interpreters.
+- `artifacts/rnn_ag_news.keras` is committed (artifacts are otherwise
+  gitignored) so the deployed app can load the trained model without
+  retraining.
+
 ## Tests
 
 ```bash

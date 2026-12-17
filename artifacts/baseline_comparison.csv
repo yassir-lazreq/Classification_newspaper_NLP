@@ -1,0 +1,4 @@
+representation,classifier,accuracy,f1_macro,train_seconds
+TF-IDF,Logistic regression,0.9105263157894737,0.9103597352092121,5.3
+Bag of words,Logistic regression,0.8880263157894737,0.8879738449617532,5.2
+Word2Vec CBOW mean,Logistic regression,0.8821052631578947,0.8818550982564146,308.3
