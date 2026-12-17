@@ -136,10 +136,13 @@ streamlit run app/streamlit_app.py
 ## Deployment
 
 The Streamlit demo deploys from the `dev` branch on Streamlit Community
-Cloud. Two repository-level files make that work:
+Cloud.
 
-- `runtime.txt` pins Python 3.11, because `tensorflow==2.16.1` has no wheels
-  for newer interpreters.
+- Set the app's Python version to **3.11** in the Cloud dashboard under
+  *Advanced settings*. Community Cloud ignores `runtime.txt`, and
+  `tensorflow==2.16.1` has no wheels for Python 3.13/3.14 (the current
+  default), so dependency installation fails there. Python 3.11 is also
+  required because `gensim==4.3.2` has no cp312 wheels.
 - `artifacts/rnn_ag_news.keras` is committed (artifacts are otherwise
   gitignored) so the deployed app can load the trained model without
   retraining.
